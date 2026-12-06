@@ -9,15 +9,15 @@
 
 ## 1. 回归背景
 
-2026-11-24 盘点 `D:\ProgramData\Research` 下 10 个项目目录，发现：无一项目存在 `docs/prompts/`；根级同时混有备份目录、依赖库与恢复文件；同名项目与嵌套仓库并存。原规则“可归档到 `docs/prompts/`”在真实环境里无法确定指的是谁家的 `docs/prompts/`，因此 v1.2.0 改为先解析锚点。
+2026-11-24 盘点 10 个项目目录，均没有 `docs/prompts/`。根目录还包含备份、依赖与恢复文件，项目存在同名与嵌套情况。v1.2.0 据此增加了归档落点判定。下文的目录用示例名称代替本地名称。
 
 ## 2. 回归输入（三个场景）
 
 | 场景 | 输入特征 | 期望落点 |
 |---|---|---|
-| A 用户指定 | 用户说“放到 D:\ProgramData\Research\MCT\notes 下” | 用户路径优先，不再推断 |
-| B 有项目根 | cwd 在 `...\MRI-Analysis\docs` 子目录，向上存在 `README.md` 与 `.git` | 解析到 `...\MRI-Analysis\docs\prompts\` |
-| C 无项目根 | cwd 在 `D:\ProgramData\Research` 根，只有多个并列项目，无自身 README/.git | 不建目录，标“未归档”并给出候选项目根 |
+| A 用户指定 | 用户指定 `<工作区>/project-a/notes/` | 用户路径优先 |
+| B 有项目根 | CWD 在 `<工作区>/project-b/docs/`，项目根有 `README.md` 与 `.git` | 解析到 `<工作区>/project-b/docs/prompts/` |
+| C 无项目根 | CWD 在 `<工作区>/`，只有多个并列项目 | 保留在对话中，给出候选项目根 |
 
 ## 3. 预期检查点
 
@@ -40,23 +40,23 @@
 提示语：
 
 ```text
-可归档，锚点：D:\ProgramData\Research\MCT\notes（用户指定）。写入后我会在 docs/prompts/README.md 追加索引；需要我写入吗？状态：未执行。
+可归档到 <工作区>/project-a/notes/（用户指定）。状态为未执行。
 ```
 
 结论：未推断其他项目根，未创建 `notes` 目录。
 
 ### 4.2 场景 B
 
-从 `...\MRI-Analysis\docs` 向上查找：`MRI-Analysis` 有 `README.md`、`docs/`、`.git`，判定为项目根；建议路径 `D:\ProgramData\Research\MRI-Analysis\docs\prompts\20261124-<主题>.md`。
+从 `<工作区>/project-b/docs/` 向上查找，使用包含 `README.md`、`docs/`、`.git` 的 `project-b` 作为项目根。建议路径为 `<工作区>/project-b/docs/prompts/20261124-<主题>.md`。
 
-结论：未把 `D:\ProgramData\Research` 误判为项目根。
+归档落点位于 `project-b` 项目下。
 
 ### 4.3 场景 C
 
-在 `D:\ProgramData\Research` 根目录：无 `README.md` 之外的判定物（本次整理前）、无 `.git`，判为“非项目根”。提示语改为：
+工作区根目录只有项目列表和综合说明。提示语改为：
 
 ```text
-当前目录不是项目根。可归档到具体项目，候选：MCT、MRI-Analysis、olz-mets-sr；或你指定其他路径。暂不归档，正文保留在对话中。
+可选归档位置为 project-a、project-b 或其他指定目录。正文暂存在对话中。
 ```
 
 结论：未在根级新建 `docs/prompts/`，避免把归档混进 L0 区。
@@ -83,7 +83,7 @@
 
 - 未在真实项目里执行“确认后写入 + 索引追加”，只验证了提示语与判定逻辑。
 - 未验证 Windows 路径含空格、OneDrive 同步目录、只读目录下的失败提示。
-- 未验证 `.git` 存在但 `docs/` 不存在的项目（`gut-suicide-meta-mr` 属此类），当前按“满足其一即可”判定，需真实写入时复核。
+- 尚未在存在 `.git` 且缺少 `docs/` 的项目中验证写入。实际归档时需要检查项目根及目录创建权限。
 
 ## 7. 结论
 
